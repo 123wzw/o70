@@ -1,0 +1,340 @@
+syntax = "proto3";
+
+package cluster;
+
+option go_package = "github.com/heterocluster/hc-manager/proto";
+
+enum DeviceType {
+  DEVICE_TYPE_UNSPECIFIED = 0;
+  DEVICE_TYPE_CPU = 1;
+  DEVICE_TYPE_GPU = 2;
+  DEVICE_TYPE_FPGA = 3;
+}
+
+enum JobState {
+  JOB_STATE_UNSPECIFIED = 0;
+  JOB_STATE_PENDING = 1;
+  JOB_STATE_RUNNING = 2;
+  JOB_STATE_COMPLETED = 3;
+  JOB_STATE_FAILED = 4;
+  JOB_STATE_CANCELLED = 5;
+}
+
+enum NodeState {
+  NODE_STATE_UNSPECIFIED = 0;
+  NODE_STATE_ONLINE = 1;
+  NODE_STATE_OFFLINE = 2;
+  NODE_STATE_DRAINING = 3;
+  NODE_STATE_ERROR = 4;
+}
+
+message DeviceInfo {
+  DeviceType type = 1;
+  string model = 2;
+  uint32 count = 3;
+  uint64 memory_bytes = 4;
+  map<string, string> attributes = 5;
+}
+
+message NodeInfo {
+  string node_id = 1;
+  string hostname = 2;
+  string ip_address = 3;
+  NodeState state = 4;
+  repeated DeviceInfo devices = 5;
+  uint64 total_memory_bytes = 6;
+  uint32 cpu_cores = 7;
+  map<string, string> labels = 8;
+}
+
+message DeviceAffinity {
+  DeviceType device_type = 1;
+  uint32 min_count = 2;
+  uint64 min_memory_bytes = 3;
+  string model_pattern = 4;
+  bool mandatory = 5;
+}
+
+message JobSpec {
+  string job_id = 1;
+  string name = 2;
+  string user = 3;
+  repeated DeviceAffinity affinities = 4;
+  string command = 5;
+  map<string, string> env = 6;
+  uint32 priority = 7;
+  string scheduler_hint = 8;
+}
+
+message JobStatus {
+  string job_id = 1;
+  JobState state = 2;
+  string assigned_node_id = 3;
+  repeated DeviceInfo allocated_devices = 4;
+  int64 submitted_at = 5;
+  int64 started_at = 6;
+  int64 finished_at = 7;
+  string error_message = 8;
+}
+
+message TopologyRequest {
+  bool include_offline = 1;
+}
+
+message TopologyResponse {
+  repeated NodeInfo nodes = 1;
+  int64 timestamp = 2;
+}
+
+message SubmitRequest {
+  JobSpec spec = 1;
+}
+
+message SubmitResponse {
+  string job_id = 1;
+  bool accepted = 2;
+  string message = 3;
+}
+
+message MonitorRequest {
+  string job_id = 1;
+  bool stream = 2;
+}
+
+message MonitorResponse {
+  JobStatus status = 1;
+  double cpu_usage = 2;
+  double gpu_usage = 3;
+  double gpu_memory_usage = 4;
+  double power_watts = 5;
+  double energy_joules = 6;
+  int64 timestamp = 7;
+}
+
+message DiagnoseRequest {
+  string node_id = 1;
+  repeated DeviceType device_types = 2;
+  bool deep_check = 3;
+}
+
+message DiagnoseResult {
+  string node_id = 1;
+  bool healthy = 2;
+  repeated DeviceDiagnostic diagnostics = 3;
+  int64 timestamp = 4;
+}
+
+message DeviceDiagnostic {
+  DeviceType device_type = 1;
+  string device_id = 2;
+  bool healthy = 3;
+  string message = 4;
+  map<string, string> details = 5;
+}
+
+message EnergyQuery {
+  string node_id = 1;
+  int64 start_time = 2;
+  int64 end_time = 3;
+  string granularity = 4;
+}
+
+message EnergyData {
+  string node_id = 1;
+  double pue = 2;
+  double flops_per_watt = 3;
+  double total_power_watts = 4;
+  double it_power_watts = 5;
+  double cooling_power_watts = 6;
+  repeated TimeSeriesPoint points = 7;
+}
+
+message TimeSeriesPoint {
+  int64 timestamp = 1;
+  double value = 2;
+  map<string, string> tags = 3;
+}
+
+message PciStatus {
+  string device_address = 1;
+  bool ready = 2;
+  bool link_up = 3;
+  string driver_loaded = 4;
+  string error_detail = 5;
+}
+
+enum CarbonLevel {
+  CARBON_LEVEL_UNSPECIFIED = 0;
+  CARBON_LEVEL_LOW = 1;
+  CARBON_LEVEL_MEDIUM = 2;
+  CARBON_LEVEL_HIGH = 3;
+  CARBON_LEVEL_CRITICAL = 4;
+}
+
+enum BudgetPeriod {
+  BUDGET_PERIOD_UNSPECIFIED = 0;
+  BUDGET_PERIOD_DAILY = 1;
+  BUDGET_PERIOD_MONTHLY = 2;
+}
+
+enum FpgaUpdatePhase {
+  FPGA_UPDATE_PHASE_UNSPECIFIED = 0;
+  FPGA_UPDATE_PHASE_SAVE_CONTEXT = 1;
+  FPGA_UPDATE_PHASE_LOAD_BITSTREAM = 2;
+  FPGA_UPDATE_PHASE_RESTORE_CONTEXT = 3;
+  FPGA_UPDATE_PHASE_VERIFY = 4;
+  FPGA_UPDATE_PHASE_COMPLETED = 5;
+  FPGA_UPDATE_PHASE_ROLLING_BACK = 6;
+  FPGA_UPDATE_PHASE_ROLLBACK_COMPLETED = 7;
+  FPGA_UPDATE_PHASE_FAILED = 8;
+}
+
+message EnergyBudget {
+  string budget_id = 1;
+  BudgetPeriod period = 2;
+  double energy_limit_kwh = 3;
+  double current_usage_kwh = 4;
+  double usage_ratio = 5;
+  int64 period_start = 6;
+  int64 period_end = 7;
+  bool throttling_active = 8;
+}
+
+message SetEnergyBudgetRequest {
+  BudgetPeriod period = 1;
+  double energy_limit_kwh = 2;
+}
+
+message SetEnergyBudgetResponse {
+  EnergyBudget budget = 1;
+}
+
+message GetEnergyBudgetRequest {
+  BudgetPeriod period = 1;
+}
+
+message GetEnergyBudgetResponse {
+  EnergyBudget budget = 1;
+}
+
+message CarbonIntensityFactor {
+  string region = 1;
+  double grams_co2_per_kwh = 2;
+  string source = 3;
+  int64 updated_at = 4;
+}
+
+message CarbonFootprint {
+  string job_id = 1;
+  string node_id = 2;
+  double energy_kwh = 3;
+  double carbon_grams = 4;
+  CarbonLevel level = 5;
+  string region = 6;
+  CarbonIntensityFactor intensity_factor = 7;
+  int64 timestamp = 8;
+}
+
+message QueryCarbonFootprintRequest {
+  string job_id = 1;
+  string node_id = 2;
+  int64 start_time = 3;
+  int64 end_time = 4;
+}
+
+message QueryCarbonFootprintResponse {
+  repeated CarbonFootprint footprints = 1;
+  double total_carbon_grams = 2;
+  double total_energy_kwh = 3;
+}
+
+message FpgaTaskContext {
+  string task_id = 1;
+  string device_address = 2;
+  string bitstream_id = 3;
+  bytes register_snapshot = 4;
+  bytes memory_snapshot = 5;
+  map<string, string> metadata = 6;
+  int64 saved_at = 7;
+}
+
+message FpgaHotUpdateRequest {
+  string node_id = 1;
+  string device_address = 2;
+  bytes new_bitstream_data = 3;
+  string new_bitstream_id = 4;
+  bool auto_rollback_on_failure = 5;
+  int32 rollback_timeout_seconds = 6;
+}
+
+message FpgaHotUpdateProgress {
+  string update_id = 1;
+  FpgaUpdatePhase phase = 2;
+  double progress_percent = 3;
+  string message = 4;
+  FpgaTaskContext saved_context = 5;
+  string previous_bitstream_id = 6;
+  string new_bitstream_id = 7;
+  bool rollback_available = 8;
+}
+
+message FpgaHotUpdateResponse {
+  bool success = 1;
+  string update_id = 2;
+  string message = 3;
+  FpgaTaskContext saved_context = 4;
+}
+
+message FpgaRollbackRequest {
+  string update_id = 1;
+  string node_id = 2;
+  string device_address = 3;
+  FpgaTaskContext saved_context = 4;
+}
+
+message FpgaRollbackResponse {
+  bool success = 1;
+  string message = 2;
+  FpgaTaskContext restored_context = 3;
+}
+
+message FpgaHotUpdateProgressRequest {
+  string update_id = 1;
+}
+
+message MonitorResponse {
+  JobStatus status = 1;
+  double cpu_usage = 2;
+  double gpu_usage = 3;
+  double gpu_memory_usage = 4;
+  double power_watts = 5;
+  double energy_joules = 6;
+  int64 timestamp = 7;
+  CarbonFootprint carbon_footprint = 8;
+}
+
+message FpgaBitstreamLoadRequest {
+  string node_id = 1;
+  string device_address = 2;
+  bytes bitstream_data = 3;
+}
+
+message FpgaBitstreamLoadResponse {
+  bool success = 1;
+  string message = 2;
+  PciStatus pci_status = 3;
+}
+
+service ClusterService {
+  rpc GetTopology(TopologyRequest) returns (TopologyResponse);
+  rpc SubmitJob(SubmitRequest) returns (SubmitResponse);
+  rpc MonitorJob(MonitorRequest) returns (stream MonitorResponse);
+  rpc DiagnoseNode(DiagnoseRequest) returns (DiagnoseResult);
+  rpc QueryEnergy(EnergyQuery) returns (EnergyData);
+  rpc LoadFpgaBitstream(FpgaBitstreamLoadRequest) returns (FpgaBitstreamLoadResponse);
+  rpc SetEnergyBudget(SetEnergyBudgetRequest) returns (SetEnergyBudgetResponse);
+  rpc GetEnergyBudget(GetEnergyBudgetRequest) returns (GetEnergyBudgetResponse);
+  rpc QueryCarbonFootprint(QueryCarbonFootprintRequest) returns (QueryCarbonFootprintResponse);
+  rpc FpgaHotUpdate(FpgaHotUpdateRequest) returns (stream FpgaHotUpdateProgress);
+  rpc FpgaRollback(FpgaRollbackRequest) returns (FpgaRollbackResponse);
+}

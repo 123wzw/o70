@@ -1,0 +1,37 @@
+server: "localhost:50051"
+timeout: "30s"
+
+storage:
+  postgres:
+    host: "localhost"
+    port: 5432
+    user: "hc-manager"
+    password: ""
+    dbname: "hc_manager"
+    sslmode: "disable"
+  influxdb:
+    url: "http://localhost:8086"
+    token: ""
+    org: "heterocluster"
+    bucket: "metrics"
+  etcd:
+    endpoints:
+      - "localhost:2379"
+    dial_timeout: "5s"
+
+collect:
+  interval: "10s"
+  gpu_metrics: true
+  fpga_metrics: true
+  power_metrics: true
+
+pcie:
+  timeout: "30s"
+  retry_count: 3
+  retry_interval: "5s"
+  link_check_interval: "60s"
+
+energy_report:
+  default_granularity: "5m"
+  max_query_range: "168h"
+  warn_threshold_hours: 168
